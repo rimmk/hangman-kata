@@ -103,4 +103,21 @@ describe("Hangman machine", () => {
         expect(game.revealedSecret()).toEqual("_a_")
         expect(game.availableTrials()).toEqual(4)
     })
+
+    it("preserves previously guessed letters when revealing new ones", () => {
+        let game = startGame("cat", 5)
+        
+        // Adivina 'a'
+        game = game.tryTo(Guess.letter('a'))
+        expect(game.revealedSecret()).toEqual("_a_")
+        
+        // Adivina 'c' - la 'a' debe mantenerse
+        game = game.tryTo(Guess.letter('c'))
+        expect(game.revealedSecret()).toEqual("ca_")
+        
+        // Adivina 't' - ambas 'a' y 'c' deben mantenerse
+        game = game.tryTo(Guess.letter('t'))
+        expect(game.revealedSecret()).toEqual("cat")
+        expect(game.result()).toEqual(GameResult.PlayerWins)
+    })
 })
