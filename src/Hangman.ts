@@ -9,66 +9,152 @@ export class Hangman {
     }
 
     constructor(private secretWord: string, private trials: number) {
-        this.error = this.trials <= 0 ? GameError.TrialsMustBePositive : this.secretWord.length === 0 ? GameError.SecretWordMustHaveAtLeastOneLetter : null
-        this.revealedWord = this.secretWord.split('').map( _ => '_').join('')
+        this.validateGameConfiguration()
+        this.initializeRevealedWord()
     }
 
-    tryTo(guess: Guess) {
-        if(guess.getLetter().length > 1) {
-            this.error = GameError.MultipleLettersNotAllowed
+    private initializeRevealedWord(): void {
+        this.revealedWord = '_'.repeat(this.secretWord.length)
+    }
+
+    private validateGameConfiguration(): void {
+        if (this.trials <= 0) {
+            this.error = GameError.TrialsMustBePositive
+            return
+        }
+
+        if (this.secretWord.length === 0) {
+            this.error = GameError.SecretWordMustHaveAtLeastOneLetter
+        }
+    }
+
+    tryTo(guess: Guess): Hangman {
+        const validationError = this.validateGuess(guess)
+        if (validationError) {
+            this.error = validationError
             return this
         }
 
-        if(guess.getLetter().match(/[^a-z]/)) {
-            this.error = GameError.InvalidCharacter
+        if (this.isOver()) {
             return this
         }
 
-        this.trials--;
-        if(guess.getLetter() === this.secretWord) {
-            this.status = GameResult.PlayerWins
-        }
-        else if(this.trials === 0) {
-            this.status = GameResult.PlayerLoses
-        }
-
-        if(this.secretWord.includes(guess.getLetter())) {
-            this.revealedWord = this.secretWord.split('').map(letter => {
-                if(letter === guess.getLetter()) {
-                    return letter
-                }
-                return '_'
-            }).join('')
-        }
+        this.consumeTrial()
+        this.processGuess(guess)
+        this.updateGameStatus()
 
         return this
     }
 
-    isOver() {
-        if(this.status !== GameResult.Ongoing && this.trials !== 0) {
-            return true
-        }
-        return this.trials <= 0 || this.secretWord.length === 0
+    isOver(): boolean {
+        return this.hasGameEnded() || this.hasNoTrialsLeft() || this.isInvalidConfiguration()
     }
 
-    result() {
+    private hasGameEnded(): boolean {
+        return this.status !== GameResult.Ongoing
+    }
+
+    private hasNoTrialsLeft(): boolean {
+        return this.trials <= 0
+    }
+
+    private isInvalidConfiguration(): boolean {
+        return this.secretWord.length === 0
+    }
+
+    result(): GameResult {
         return this.status
     }
 
-    availableTrials() {
-        return this.trials <= 0 ? 0 : this.trials
+    availableTrials(): number {
+        return Math.max(0, this.trials)
     }
 
-    revealedSecret() {
+    revealedSecret(): string {
         return this.revealedWord
     }
 
-    isMisconfigured() {
+    isMisconfigured(): boolean {
         return this.error !== null
     }
 
-    problem() {
+    problem(): GameError | null {
         return this.error
+    }
+
+    private validateGuess(guess: Guess): GameError | null {
+        const letter = guess.getLetter()
+
+        if (this.isMultipleLetters(letter)) {
+            return GameError.MultipleLettersNotAllowed
+        }
+
+        if (this.isInvalidCharacter(letter)) {
+            return GameError.InvalidCharacter
+        }
+
+        return null
+    }
+
+    private isMultipleLetters(letter: string): boolean {
+        return letter.length > 1
+    }
+
+    private isInvalidCharacter(letter: string): boolean {
+        return !/^[a-z]$/.test(letter)
+    }
+
+    private consumeTrial(): void {
+        this.trials--
+    }
+
+    private processGuess(guess: Guess): void {
+        const letter = guess.getLetter()
+
+        if (this.isWordGuessed(letter)) {
+            this.revealCompleteWord()
+            return
+        }
+
+        if (this.isLetterInSecret(letter)) {
+            this.revealLetter(letter)
+        }
+    }
+
+    private isWordGuessed(letter: string): boolean {
+        return letter === this.secretWord
+    }
+
+    private isLetterInSecret(letter: string): boolean {
+        return this.secretWord.includes(letter)
+    }
+
+    private revealCompleteWord(): void {
+        this.revealedWord = this.secretWord
+    }
+
+    private revealLetter(letter: string): void {
+        this.revealedWord = this.secretWord
+            .split('')
+            .map((secretLetter, index) => {
+                if (secretLetter === letter) {
+                    return letter
+                }
+                return this.revealedWord[index]
+            })
+            .join('')
+    }
+
+    private updateGameStatus(): void {
+        if (this.isAllLettersRevealed()) {
+            this.status = GameResult.PlayerWins
+        } else if (this.hasNoTrialsLeft()) {
+            this.status = GameResult.PlayerLoses
+        }
+    }
+
+    private isAllLettersRevealed(): boolean {
+        return this.revealedWord === this.secretWord
     }
 }
 
